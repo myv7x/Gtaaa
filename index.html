@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Grand Theft Auto VI — Project Leonida</title>
+  <style>
+    :root {
+      --bg: #07070b;
+      --surface: rgba(10, 10, 14, 0.88);
+      --row-bg: rgba(18, 18, 24, 0.74);
+      --active-bg: #f3f3f5;
+      --active-fg: #09090b;
+      --border: rgba(255, 255, 255, 0.12);
+      --border-strong: rgba(255, 255, 255, 0.25);
+      --text: #f3f3f6;
+      --text-dim: #a1a1ad;
+      --text-muted: #6e6e7a;
+      --bar-grad: linear-gradient(180deg, #ffb457 0%, #f15b8c 55%, #8b5cf6 100%);
+      --vram-ok: #e5e5e7;
+      --vram-warn: #d89b48;
+      --vram-high: #cf4a4a;
+      --ui-brightness: 1;
+      --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --font-cond: "Bahnschrift", "Arial Narrow", "Roboto Condensed", "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      touch-action: manipulation;
+    }
+
+    /* Master Container — Strictly Horizontal at All Times */
+    #app {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      filter: brightness(var(--ui-brightness));
+      container-type: size;
+    }
+
+    /* Force Landscape / Horizontal Rotation on Portrait Devices */
+    @media (orientation: portrait) {
+      #app {
+        width: 100vh;
+        height: 100vw;
+        transform-origin: top left;
+        transform: rotate(90deg) translateY(-100%);
+      }
+    }
+
+    /* =========================================================
+       MENU BACKGROUND IMAGE (./bg.jpg) + VIGNETTE
+    ========================================================= */
+    .bg-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      pointer-events: none;
+      background: linear-gradient(135deg, #121026 0%, #3a2346 48%, #7a3e5e 100%);
+    }
+
+    .bg-image {
+      position: absolute;
+      inset: -2%;
+      width: 104%;
+      height: 104%;
+      object-fit: cover;
+      object-position: center center;
+      display: block;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.25s ease-out;
+    }
+
+    .scene-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(6, 7, 13, 0.88) 0%, rgba(6, 7, 13, 0.64) 24%, rgba(6, 7, 13, 0.14) 48%, transparent 72%),
+        linear-gradient(180deg, rgba(6, 7, 13, 0.48) 0%, transparent 22%, transparent 70%, rgba(5, 6, 11, 0.86) 100%);
+    }
+
+    /* =========================================================
+       SCREENS
+    ========================================================= */
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* =========================================================
+       MAIN MENU (Strictly Horizontal Layout)
+    ========================================================= */
+    #screen-menu {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(14px, 4.5cqh, 56px) clamp(24px, 5cqw, 72px);
+    }
+
+    .menu-top-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      margin-top: clamp(2px, 1.2cqh, 16px);
+    }
+
+    .gtavi-emblem {
+      width: clamp(78px, 14.5cqw, 235px);
+      height: auto;
+      display: block;
+      margin-bottom: clamp(10px, 3cqh, 34px);
+      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.65));
+      pointer-events: none;
+    }
+
+    .gtavi-emblem.hidden {
+      display: none;
+    }
+
+    .menu-nav {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: clamp(3px, 1.2cqh, 14px);
+      min-width: 180px;
+    }
+
+    .menu-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: clamp(2px, 0.4cqh, 5px) 14px clamp(2px, 0.4cqh, 5px) clamp(10px, 1.2cqw, 16px);
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.45);
+      font-family: var(--font-cond);
+      font-size: clamp(17px, 2.8cqw, 36px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.08;
+      text-transform: uppercase;
+      text-align: left;
+      cursor: pointer;
+      outline: none;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+      transition: color 0.12s ease, transform 0.12s ease;
+    }
+
+    .menu-btn::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 12%;
+      bottom: 12%;
+      width: 3px;
+      border-radius: 1px;
+      background: var(--bar-grad);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .menu-btn:hover,
+    .menu-btn.selected {
+      color: #ffffff;
+      transform: translateX(3px);
+    }
+
+    .menu-btn:hover::before,
+    .menu-btn.selected::before {
+      opacity: 1;
+    }
+
+    .menu-bottom-row {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: clamp(14px, 2cqw, 28px);
+      width: 100%;
+    }
+
+    .bottom-left-info {
+      max-width: min(440px, 52cqw);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(6px, 1.4cqh, 14px);
+    }
+
+    .menu-desc {
+      font-size: clamp(10px, 1.15cqw, 12.5px);
+      line-height: 1.45;
+      color: rgba(240, 240, 245, 0.9);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .prompt-bar {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: clamp(10px, 1.5cqw, 20px);
+    }
+
+    .prompt-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(9.5px, 1cqw, 11.5px);
+      font-weight: 500;
+      color: rgba(240, 240, 245, 0.88);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .prompt-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: clamp(18px, 1.8cqw, 22px);
+      height: clamp(18px, 1.8cqw, 22px);
+      padding: 0 6px;
+      border-radius: 999px;
+      border: 1.4px solid rgba(255, 255, 255, 0.78);
+      background: rgba(10, 10, 14, 0.58);
+      color: #ffffff;
+      font-size: clamp(8px, 0.85cqw, 9.5px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .prompt-svg {
+      width: 11px;
+      height: 11px;
+      display: block;
+    }
+
+    .bottom-right-credits {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: clamp(9.5px, 1.05cqw, 11.5px);
+      color: rgba(235, 235, 242, 0.82);
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+    }
+
+    .credits-main {
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+    }
+
+    .credits-build {
+      font-size: clamp(9px, 0.95cqw, 11px);
+      color: rgba(220, 220, 230, 0.72);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================
+       SETTINGS SCREEN (Strictly Horizontal Two-Column Grid)
+    ========================================================= */
+    #screen-settings {
+      background: rgba(8, 8, 11, 0.9);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      padding: clamp(12px, 3cqh, 40px) clamp(20px, 4.5cqw, 72px);
+    }
+
+    .settings-wrap {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 1200px;
+      height: 100%;
+      margin: 0 auto;
+    }
+
+    .settings-top {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: clamp(6px, 1.4cqh, 14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .settings-heading {
+      font-family: var(--font-cond);
+      font-size: clamp(18px, 2.5cqw, 34px);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      line-height: 1;
+      color: #ffffff;
+    }
+
+    .settings-status {
+      font-size: clamp(9.5px, 0.95cqw, 11px);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .settings-status.unsaved {
+      color: #ffb457;
+    }
+
+    .tab-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-top: clamp(6px, 1.4cqh, 14px);
+      margin-bottom: clamp(6px, 1.4cqh, 14px);
+    }
+
+    .tab-item {
+      padding: clamp(6px, 1cqh, 10px) 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: var(--text-dim);
+      font-family: var(--font-cond);
+      font-size: clamp(11px, 1.2cqw, 14px);
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.07s linear, color 0.07s linear;
+    }
+
+    .tab-item:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: #fff;
+    }
+
+    .tab-item.active {
+      background: var(--active-bg);
+      color: var(--active-fg);
+      border-color: var(--active-bg);
+    }
+
+    .vram-strip {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: clamp(5px, 0.9cqh, 9px) 12px;
+      margin-bottom: clamp(6px, 1.2cqh, 12px);
+      background: rgba(18, 18, 22, 0.9);
+      border: 1px solid var(--border);
+      font-size: clamp(9.5px, 0.95cqw, 11px);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .vram-track {
+      flex: 1;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+    }
+
+    .vram-bar-fill {
+      height: 100%;
+      width: 55%;
+      background: var(--vram-ok);
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .vram-numbers {
+      font-variant-numeric: tabular-nums;
+      color: #e2e2e6;
+      min-width: 120px;
+      text-align: right;
+    }
+
+    .settings-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: clamp(10px, 1.8cqw, 20px);
+    }
+
+    .settings-rows {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding-right: 6px;
+    }
+
+    .settings-rows::-webkit-scrollbar {
+      width: 5px;
+    }
+    .settings-rows::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .settings-rows::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .s-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: clamp(32px, 5cqh, 44px);
+      padding: clamp(4px, 0.7cqh, 7px) clamp(10px, 1.2cqw, 14px);
+      background: var(--row-bg);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      transition: background 0.06s linear, border-color 0.06s linear;
+    }
+
+    .s-row:hover,
+    .s-row.focused {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .s-row.focused {
+      box-shadow: inset 3px 0 0 #ffffff;
+    }
+
+    .s-label {
+      font-size: clamp(11px, 1.15cqw, 13px);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .s-ctrl {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      min-width: clamp(140px, 18cqw, 230px);
+    }
+
+    .s-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: #16161a;
+      color: #f2f2f5;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: clamp(4px, 0.6cqh, 6px) 24px clamp(4px, 0.6cqh, 6px) 8px;
+      font-family: var(--font-sans);
+      font-size: clamp(10.5px, 1.05cqw, 12px);
+      font-weight: 600;
+      min-width: clamp(135px, 16cqw, 196px);
+      text-align: left;
+      cursor: pointer;
+      outline: none;
+      background-image: linear-gradient(45deg, transparent 50%, #c8c8d0 50%), linear-gradient(135deg, #c8c8d0 50%, transparent 50%);
+      background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    .s-select:hover,
+    .s-select:focus {
+      border-color: #ffffff;
+      background-color: #1f1f24;
+    }
+
+    .s-select option {
+      background: #141418;
+      color: #f2f2f5;
+    }
+
+    .s-toggle {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      width: clamp(86px, 9cqw, 112px);
+      background: #141418;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 2px;
+      cursor: pointer;
+    }
+
+    .s-toggle span {
+      padding: clamp(2px, 0.4cqh, 4px) 0;
+      text-align: center;
+      font-size: clamp(9.5px, 0.95cqw, 11px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .s-toggle span.on {
+      background: #f2f2f2;
+      color: #09090b;
+    }
+
+    .s-slider-wrap {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      width: clamp(135px, 16cqw, 215px);
+    }
+
+    .s-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.2);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .s-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 15px;
+      background: #ffffff;
+      border: none;
+      cursor: pointer;
+    }
+
+    .s-slider::-moz-range-thumb {
+      width: 10px;
+      height: 15px;
+      background: #ffffff;
+      border: none;
+      border-radius: 0;
+      cursor: pointer;
+    }
+
+    .s-val {
+      width: 36px;
+      text-align: right;
+      font-size: clamp(10.5px, 1.05cqw, 12px);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #e4e4e8;
+    }
+
+    .s-keybind {
+      display: inline-block;
+      min-width: clamp(74px, 8cqw, 94px);
+      padding: clamp(3px, 0.4cqh, 4px) 8px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: clamp(9.5px, 0.95cqw, 11px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #f0f0f2;
+    }
+
+    .settings-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(10px, 1.8cqh, 18px) clamp(12px, 1.6cqw, 20px);
+      background: rgba(16, 16, 20, 0.72);
+      border: 1px solid var(--border);
+    }
+
+    .info-heading {
+      font-family: var(--font-cond);
+      font-size: clamp(12.5px, 1.35cqw, 16px);
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #ffffff;
+      padding-bottom: clamp(5px, 1cqh, 10px);
+      margin-bottom: clamp(6px, 1.2cqh, 12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .info-body {
+      font-size: clamp(11px, 1.1cqw, 13px);
+      line-height: 1.55;
+      color: var(--text-dim);
+    }
+
+    .info-footnote {
+      font-size: clamp(9.5px, 0.95cqw, 11px);
+      color: var(--text-muted);
+      line-height: 1.4;
+      padding-top: clamp(6px, 1cqh, 12px);
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .settings-bottom {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: clamp(8px, 1.4cqh, 14px);
+      margin-top: clamp(8px, 1.4cqh, 14px);
+      border-top: 1px solid var(--border);
+    }
+
+    .keycap-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 18px;
+      padding: 0 6px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f3f3f5;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .action-row {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      flex-wrap: nowrap;
+      margin-left: auto;
+    }
+
+    .cmd-btn {
+      padding: clamp(6px, 1cqh, 9px) clamp(11px, 1.4cqw, 18px);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ededf0;
+      font-family: var(--font-cond);
+      font-size: clamp(10.5px, 1.1cqw, 13px);
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.07s linear, color 0.07s linear, border-color 0.07s linear;
+    }
+
+    .cmd-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .cmd-btn.primary {
+      background: #f2f2f2;
+      border-color: #f2f2f2;
+      color: #09090b;
+    }
+
+    .cmd-btn.primary:hover {
+      background: #ffffff;
+    }
+
+    /* =========================================================
+       DIALOGS (ABOUT & EXIT)
+    ========================================================= */
+    .dialog-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(4, 4, 6, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease;
+    }
+
+    .dialog-layer.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .dialog-box {
+      width: 100%;
+      max-width: min(500px, 75cqw);
+      background: #101014;
+      border: 1px solid var(--border-strong);
+      padding: clamp(16px, 2.8cqh, 26px) clamp(18px, 2.5cqw, 28px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+    }
+
+    .dialog-title {
+      font-family: var(--font-cond);
+      font-size: clamp(16px, 1.8cqw, 21px);
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #fff;
+      padding-bottom: clamp(6px, 1.2cqh, 12px);
+      margin-bottom: clamp(8px, 1.4cqh, 14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dialog-copy {
+      font-size: clamp(11px, 1.1cqw, 13px);
+      line-height: 1.55;
+      color: var(--text-dim);
+      margin-bottom: clamp(12px, 2cqh, 20px);
+    }
+
+    .meta-table {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px 14px;
+      padding: clamp(8px, 1.2cqh, 12px) 14px;
+      margin-bottom: clamp(12px, 2.2cqh, 22px);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: clamp(10.5px, 1.05cqw, 12px);
+    }
+
+    .meta-cell small {
+      display: block;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .dialog-actions {
+      display: flex;
+      flex-direction: row;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* =========================================================
+       TOAST & EXIT SCREEN (Inside #app so rotation applies)
+    ========================================================= */
+    .notice-toast {
+      position: absolute;
+      top: clamp(14px, 2.5cqh, 22px);
+      right: clamp(18px, 3cqw, 28px);
+      z-index: 90;
+      padding: 8px 14px;
+      background: #141418;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-left: 3px solid #ffffff;
+      font-family: var(--font-cond);
+      font-size: clamp(10.5px, 1.05cqw, 12px);
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #fff;
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .notice-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .exit-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 80;
+      background: #050506;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 14px;
+      padding: 24px;
+    }
+
+    .exit-screen.active {
+      display: flex;
+    }
+
+    /* =========================================================
+       CINEMATIC VIDEO STAGES (Inside #app — Always Horizontal)
+    ========================================================= */
+    .video-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: #000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .video-stage.active {
+      display: flex;
+    }
+
+    .video-stage.no-cursor {
+      cursor: none;
+    }
+
+    .stage-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      pointer-events: none;
+    }
+
+    .video-blocker {
+      position: absolute;
+      inset: 0;
+      z-index: 52;
+      background: transparent;
+    }
+
+    .curtain {
+      position: absolute;
+      inset: 0;
+      z-index: 70;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.95s ease;
+    }
+
+    .curtain.dark {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .rickroll-overlay {
+      position: absolute;
+      left: clamp(18px, 3.5cqw, 44px);
+      bottom: clamp(16px, 3.5cqh, 40px);
+      z-index: 58;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .rickroll-overlay.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .rickroll-tag {
+      padding: clamp(7px, 1cqh, 9px) clamp(12px, 1.4cqw, 15px);
+      background: rgba(10, 10, 12, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-left: 3px solid #ffffff;
+      backdrop-filter: blur(8px);
+      font-family: var(--font-cond);
+      font-size: clamp(11px, 1.3cqw, 15px);
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      color: #ffffff;
+    }
+
+    .replay-cmd {
+      padding: clamp(7px, 1cqh, 9px) clamp(12px, 1.4cqw, 16px);
+      background: rgba(242, 242, 242, 0.92);
+      border: 1px solid #ffffff;
+      color: #09090b;
+      font-family: var(--font-cond);
+      font-size: clamp(10.5px, 1.1cqw, 12px);
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .replay-cmd:hover {
+      background: #ffffff;
+    }
+
+    .audio-unlock-pill {
+      position: absolute;
+      top: clamp(14px, 2.5cqh, 22px);
+      right: clamp(16px, 2.5cqw, 24px);
+      z-index: 60;
+      padding: 8px 14px;
+      background: rgba(12, 12, 14, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      color: #ffffff;
+      font-family: var(--font-cond);
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: none;
+    }
+
+    .audio-unlock-pill.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-stage" aria-hidden="true">
+      <img class="bg-image" id="bgImage" src="./bg.jpg" alt="" />
+    </div>
+    <div class="scene-vignette"></div>
+
+    <!-- =========================================================
+         SCREEN: MAIN MENU
+    ========================================================= -->
+    <section class="screen active" id="screen-menu" aria-label="Main Menu">
+      <div class="menu-top-block">
+        <img
+          id="gtaviLogoImg"
+          class="gtavi-emblem"
+          src="./logo.png"
+          alt="Grand Theft Auto VI"
+          draggable="false"
+        />
+
+        <svg id="gtaviLogoFallback" class="gtavi-emblem hidden" viewBox="0 0 280 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grand Theft Auto VI">
+          <defs>
+            <linearGradient id="viSunsetGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+              <stop offset="0%" stop-color="#5d46c6" />
+              <stop offset="38%" stop-color="#a8419d" />
+              <stop offset="72%" stop-color="#ef6878" />
+              <stop offset="100%" stop-color="#ffc26a" />
+            </linearGradient>
+          </defs>
+          <path d="M 18,12 L 72,12 L 106,112 L 140,12 L 194,12 L 128,172 L 84,172 Z" fill="url(#viSunsetGrad)" stroke="#ffffff" stroke-width="2.4" />
+          <rect x="202" y="12" width="46" height="160" fill="url(#viSunsetGrad)" stroke="#ffffff" stroke-width="2.4" />
+          <g font-family="Impact, 'Arial Black', Haettenschweiler, 'Arial Narrow Bold', sans-serif" font-weight="900" text-anchor="middle" fill="#ffffff" stroke="#080610" stroke-width="10" stroke-linejoin="round" paint-order="stroke">
+            <text x="132" y="64" font-size="45" letter-spacing="1.2">grand</text>
+            <text x="132" y="106" font-size="45" letter-spacing="1.2">theft</text>
+            <text x="132" y="148" font-size="45" letter-spacing="1.2">auto</text>
+          </g>
+        </svg>
+
+        <ul class="menu-nav" id="mainMenuNav" role="menu">
+          <li><button class="menu-btn selected" type="button" data-action="play" data-idx="0">Play</button></li>
+          <li><button class="menu-btn" type="button" data-action="settings" data-idx="1">Settings</button></li>
+          <li><button class="menu-btn" type="button" data-action="about" data-idx="2">About</button></li>
+          <li><button class="menu-btn" type="button" data-action="exit" data-idx="3">Exit</button></li>
+        </ul>
+      </div>
+
+      <div class="menu-bottom-row">
+        <div class="bottom-left-info">
+          <p class="menu-desc" id="menuDesc">
+            Jason and Lucia. Vice City, Leonida. Start a new game or carry on from your last save.
+          </p>
+          <div class="prompt-bar">
+            <span class="prompt-item">
+              <span class="prompt-badge">ENTER</span>
+              <span>Select</span>
+            </span>
+            <span class="prompt-item">
+              <span class="prompt-badge">ESC</span>
+              <span>Back</span>
+            </span>
+            <span class="prompt-item">
+              <span class="prompt-badge">
+                <svg class="prompt-svg" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M6 1.5v9M3 4l3-2.5L9 4M3 8l3 2.5L9 8" />
+                </svg>
+              </span>
+              <span>Navigate</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="bottom-right-credits">
+          <span class="credits-main">Project Leonida by Cyberleek &bull; Modded by myv7x</span>
+          <span class="credits-build">v1.00.00 Pre-load build</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SCREEN: SETTINGS
+    ========================================================= -->
+    <section class="screen" id="screen-settings" aria-label="Settings">
+      <div class="settings-wrap">
+        <div class="settings-top">
+          <h1 class="settings-heading">Settings</h1>
+          <span class="settings-status" id="settingsStatus">Saved</span>
+        </div>
+
+        <div class="tab-strip" id="settingsTabs" role="tablist">
+          <button class="tab-item active" type="button" data-tab="display" role="tab">Display</button>
+          <button class="tab-item" type="button" data-tab="graphics" role="tab">Graphics</button>
+          <button class="tab-item" type="button" data-tab="audio" role="tab">Audio</button>
+          <button class="tab-item" type="button" data-tab="controls" role="tab">Controls</button>
+        </div>
+
+        <div class="vram-strip" id="vramStrip">
+          <span>Video Memory</span>
+          <div class="vram-track"><div class="vram-bar-fill" id="vramFill"></div></div>
+          <span class="vram-numbers" id="vramText">7,140 / 12,288 MB</span>
+        </div>
+
+        <div class="settings-grid">
+          <div class="settings-rows" id="settingsRows"></div>
+
+          <aside class="settings-info">
+            <div>
+              <h2 class="info-heading" id="infoHeading">Resolution</h2>
+              <p class="info-body" id="infoBody">Adjusts the output resolution.</p>
+            </div>
+            <p class="info-footnote">
+              Changes are saved locally when applied. Use Left and Right arrow keys to adjust highlighted values.
+            </p>
+          </aside>
+        </div>
+
+        <div class="settings-bottom">
+          <div class="prompt-bar">
+            <span class="prompt-item"><span class="keycap-box">UP / DOWN</span> Row</span>
+            <span class="prompt-item"><span class="keycap-box">LEFT / RIGHT</span> Change</span>
+            <span class="prompt-item"><span class="keycap-box">TAB</span> Category</span>
+            <span class="prompt-item"><span class="keycap-box">ESC</span> Back</span>
+          </div>
+          <div class="action-row">
+            <button class="cmd-btn" type="button" id="btnRestoreDefaults">Restore Defaults</button>
+            <button class="cmd-btn primary" type="button" id="btnApplySettings">Apply</button>
+            <button class="cmd-btn" type="button" id="btnBackSettings">Back</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         DIALOG: ABOUT
+    ========================================================= -->
+    <div class="dialog-layer" id="dialogAbout" role="dialog" aria-modal="true">
+      <div class="dialog-box">
+        <h2 class="dialog-title">About</h2>
+        <p class="dialog-copy">
+          Project Leonida by Cyberleek — Modded by myv7x. Pre-load PC interface build configured for horizontal widescreen display, mouse and keyboard navigation, graphics scaling, and multi-channel audio mixing.
+        </p>
+        <div class="meta-table">
+          <div class="meta-cell"><small>Project</small>Project Leonida</div>
+          <div class="meta-cell"><small>Author</small>Cyberleek</div>
+          <div class="meta-cell"><small>Modded By</small>myv7x</div>
+          <div class="meta-cell"><small>Build</small>v1.00.00 Pre-load</div>
+        </div>
+        <div class="dialog-actions">
+          <button class="cmd-btn primary" type="button" id="btnCloseAbout">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         DIALOG: EXIT
+    ========================================================= -->
+    <div class="dialog-layer" id="dialogExit" role="dialog" aria-modal="true">
+      <div class="dialog-box">
+        <h2 class="dialog-title">Quit Game</h2>
+        <p class="dialog-copy">
+          Are you sure you want to exit to desktop? Any unapplied changes in Settings will be discarded.
+        </p>
+        <div class="dialog-actions">
+          <button class="cmd-btn" type="button" id="btnCancelExit">Cancel</button>
+          <button class="cmd-btn primary" type="button" id="btnConfirmExit">Quit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         EXITED STATE
+    ========================================================= -->
+    <div class="exit-screen" id="exitScreen">
+      <h2 class="dialog-title" style="border:none; margin:0; padding:0;">Application Closed</h2>
+      <p class="dialog-copy" style="max-width: 380px; margin-bottom: 6px;">
+        Your session has ended cleanly. You may close this browser tab or relaunch below.
+      </p>
+      <button class="cmd-btn primary" type="button" id="btnRelaunch">Relaunch</button>
+    </div>
+
+    <!-- =========================================================
+         INTRO VIDEO STAGE (./intro.mp4)
+    ========================================================= -->
+    <div class="video-stage no-cursor" id="introStage">
+      <video
+        id="introVideo"
+        class="stage-video"
+        src="./intro.mp4"
+        preload="auto"
+        playsinline
+        disablepictureinpicture
+        controlslist="nodownload nofullscreen noremoteplayback"
+      ></video>
+      <div class="video-blocker" aria-hidden="true"></div>
+    </div>
+
+    <!-- =========================================================
+         FADE-TO-BLACK CURTAIN
+    ========================================================= -->
+    <div class="curtain" id="curtain"></div>
+
+    <!-- =========================================================
+         RICKROLL VIDEO STAGE (./rickroll.mp4)
+    ========================================================= -->
+    <div class="video-stage no-cursor" id="rickrollStage">
+      <video
+        id="rickrollVideo"
+        class="stage-video"
+        src="./rickroll.mp4"
+        preload="auto"
+        playsinline
+        loop
+        disablepictureinpicture
+        controlslist="nodownload nofullscreen noremoteplayback"
+      ></video>
+      <div class="video-blocker" aria-hidden="true"></div>
+      <button class="audio-unlock-pill" id="btnEnableAudio" type="button">Enable Audio</button>
+      <div class="rickroll-overlay" id="rickrollOverlay">
+        <div class="rickroll-tag">YOU HAVE BEEN RICKROLLED.</div>
+        <button class="replay-cmd" id="btnReplay" type="button">REPLAY</button>
+      </div>
+    </div>
+
+    <div class="notice-toast" id="noticeToast">Settings Applied</div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================
+         1. SETTINGS MODEL & LOCALSTORAGE
+      ========================================================= */
+      const STORAGE_KEY = "gtavi_leonida_settings_v3";
+
+      const MENU_DESCRIPTIONS = {
+        play: "Jason and Lucia. Vice City, Leonida. Start a new game or carry on from your last save.",
+        settings: "Configure display resolution, graphics quality, spatial audio, and keyboard controls.",
+        about: "Project Leonida by Cyberleek. Modded by myv7x. View build details and system information.",
+        exit: "Exit Project Leonida and return to desktop."
+      };
+
+      const DEFAULTS = {
+        resolution: "3840 x 2160",
+        displayMode: "Fullscreen",
+        refreshRate: "144 Hz",
+        vsync: true,
+        brightness: 100,
+        displayAdapter: "Display 1 (Primary)",
+
+        graphicsQuality: "Ultra",
+        textureQuality: "Ultra",
+        shadowQuality: "Very High",
+        reflectionQuality: "Ultra",
+        waterQuality: "Very High",
+        lightingQuality: "Ray Traced",
+        antiAliasing: "DLSS Quality",
+        anisotropicFiltering: "16x",
+        motionBlur: false,
+        ambientOcclusion: "HBAO+",
+        advancedGraphics: "Ray-Traced GI ON",
+
+        masterVolume: 85,
+        musicVolume: 75,
+        sfxVolume: 90,
+        voiceVolume: 95,
+        dynamicRange: "Home Theater",
+        audioOutput: "System Default",
+
+        mouseSensitivity: 50,
+        invertY: false
+      };
+
+      const SCHEMA = {
+        display: [
+          { key: "resolution", label: "Resolution", type: "select", options: ["3840 x 2160", "2560 x 1440", "1920 x 1080", "1600 x 900", "1280 x 720"], desc: "Controls the rendered output dimensions. Match your monitor's native resolution for optimal clarity." },
+          { key: "displayMode", label: "Display Mode", type: "select", options: ["Fullscreen", "Borderless", "Windowed"], desc: "Fullscreen provides exclusive GPU presentation and minimum input latency." },
+          { key: "refreshRate", label: "Refresh Rate", type: "select", options: ["240 Hz", "165 Hz", "144 Hz", "120 Hz", "60 Hz"], desc: "Sets the vertical refresh ceiling synchronized with your display." },
+          { key: "vsync", label: "V-Sync", type: "toggle", desc: "Synchronizes frame delivery with monitor refresh cycles to prevent screen tearing." },
+          { key: "brightness", label: "Brightness", type: "slider", min: 50, max: 130, unit: "%", desc: "Calibrates display luminance across menus and in-game environments." },
+          { key: "displayAdapter", label: "Output Monitor", type: "select", options: ["Display 1 (Primary)", "Display 2 (Secondary)"], desc: "Selects the active display monitor." }
+        ],
+        graphics: [
+          { key: "graphicsQuality", label: "Graphics Quality", type: "select", options: ["Ultra", "Very High", "High", "Medium", "Low"], desc: "Master preset for global rendering fidelity and geometric detail." },
+          { key: "textureQuality", label: "Texture Quality", type: "select", options: ["Ultra", "Very High", "High", "Normal"], desc: "Controls surface detail resolution. Higher values require additional video memory." },
+          { key: "shadowQuality", label: "Shadow Quality", type: "select", options: ["Ultra", "Very High", "High", "Normal", "Off"], desc: "Determines shadow map resolution and soft-edge filtering." },
+          { key: "reflectionQuality", label: "Reflection Quality", type: "select", options: ["Ultra", "Very High", "High", "Normal"], desc: "Adjusts resolution and update rate for vehicle, water, and glass reflections." },
+          { key: "waterQuality", label: "Water Quality", type: "select", options: ["Ultra", "Very High", "High", "Normal"], desc: "Controls ocean wave tessellation, foam simulation, and shoreline caustics." },
+          { key: "lightingQuality", label: "Lighting Quality", type: "select", options: ["Ray Traced", "Ultra", "High", "Normal"], desc: "Governs volumetric lighting, street lamps, and atmospheric scattering." },
+          { key: "antiAliasing", label: "Anti-Aliasing", type: "select", options: ["DLSS Quality", "FSR 3 Quality", "TAA", "FXAA", "Off"], desc: "Reduces jagged polygon edges and temporal aliasing in motion." },
+          { key: "anisotropicFiltering", label: "Anisotropic Filtering", type: "select", options: ["16x", "8x", "4x", "2x", "Off"], desc: "Improves texture sharpness on roads and surfaces viewed at steep angles." },
+          { key: "motionBlur", label: "Motion Blur", type: "toggle", desc: "Adds directional shutter blur during rapid camera movement and high speeds." },
+          { key: "ambientOcclusion", label: "Ambient Occlusion", type: "select", options: ["HBAO+", "SSAO", "Off"], desc: "Simulates soft contact shadows where surfaces meet." },
+          { key: "advancedGraphics", label: "Advanced Graphics", type: "select", options: ["Ray-Traced GI ON", "Extended Streaming", "Standard"], desc: "Enables real-time global illumination and extended distance scaling." }
+        ],
+        audio: [
+          { key: "masterVolume", label: "Master Volume", type: "slider", min: 0, max: 100, unit: "%", desc: "Adjusts total audio output level across menus and video playback." },
+          { key: "musicVolume", label: "Music Volume", type: "slider", min: 0, max: 100, unit: "%", desc: "Controls soundtrack, radio, and score volume." },
+          { key: "sfxVolume", label: "Sound Effects Volume", type: "slider", min: 0, max: 100, unit: "%", desc: "Controls interface feedback, vehicle engines, and environmental sound effects." },
+          { key: "voiceVolume", label: "Voice Volume", type: "slider", min: 0, max: 100, unit: "%", desc: "Adjusts character dialogue clarity." },
+          { key: "dynamicRange", label: "Dynamic Range", type: "select", options: ["Home Theater", "Headphones", "TV / Speakers", "Night Mode"], desc: "Optimizes dynamic range compression for your listening setup." },
+          { key: "audioOutput", label: "Audio Output", type: "select", options: ["System Default", "Speakers (HD Audio)", "Headphones (Stereo)", "HDMI / DisplayPort"], desc: "Selects the active audio output endpoint." }
+        ],
+        controls: [
+          { key: "mouseSensitivity", label: "Mouse Sensitivity", type: "slider", min: 10, max: 100, unit: "%", desc: "Adjusts camera look responsiveness." },
+          { key: "invertY", label: "Invert Y-Axis", type: "toggle", desc: "Reverses vertical mouse input direction." },
+          { label: "Move Forward", type: "keybind", keyText: "W", desc: "Default movement forward." },
+          { label: "Move Left", type: "keybind", keyText: "A", desc: "Default strafe left." },
+          { label: "Move Backward", type: "keybind", keyText: "S", desc: "Default movement backward." },
+          { label: "Move Right", type: "keybind", keyText: "D", desc: "Default strafe right." },
+          { label: "Jump", type: "keybind", keyText: "SPACE", desc: "Jump or vault." },
+          { label: "Sprint", type: "keybind", keyText: "SHIFT", desc: "Hold to sprint." },
+          { label: "Interact", type: "keybind", keyText: "E", desc: "Context interaction key." },
+          { label: "Pause Menu", type: "keybind", keyText: "ESC", desc: "Opens pause menu or navigates back." },
+          { label: "Camera Movement", type: "keybind", keyText: "MOUSE", desc: "Controls camera orientation." },
+          { label: "Primary Action", type: "keybind", keyText: "LEFT CLICK", desc: "Primary attack or UI select." },
+          { label: "Secondary Action", type: "keybind", keyText: "RIGHT CLICK", desc: "Aim or secondary interaction." }
+        ]
+      };
+
+      function loadSavedSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS };
+        } catch {
+          return { ...DEFAULTS };
+        }
+      }
+
+      function persistSettings(obj) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+        } catch {}
+      }
+
+      let savedSettings = loadSavedSettings();
+      let draftSettings = { ...savedSettings };
+
+      /* =========================================================
+         2. SUBTLE AAA MENU AUDIO (Web Audio API)
+      ========================================================= */
+      const UIAudio = (() => {
+        let ctx = null;
+        const lastAt = {};
+
+        function getCtx() {
+          if (!ctx) {
+            const C = window.AudioContext || window.webkitAudioContext;
+            if (C) ctx = new C();
+          }
+          if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+          return ctx;
+        }
+
+        function vol() {
+          const m = (draftSettings.masterVolume ?? 85) / 100;
+          const s = (draftSettings.sfxVolume ?? 90) / 100;
+          return Math.max(0, Math.min(1, m * s * 0.16));
+        }
+
+        function throttle(name, ms) {
+          const now = performance.now();
+          if (lastAt[name] && now - lastAt[name] < ms) return false;
+          lastAt[name] = now;
+          return true;
+        }
+
+        function tick({ f1, f2, dur, type = "sine", gainMul = 1, cutoff = 1200 }) {
+          const ac = getCtx();
+          const v = vol() * gainMul;
+          if (!ac || v <= 0.001) return;
+
+          const t = ac.currentTime;
+          const osc = ac.createOscillator();
+          const filt = ac.createBiquadFilter();
+          const g = ac.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(f1, t);
+          if (f2) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
+
+          filt.type = "lowpass";
+          filt.frequency.setValueAtTime(cutoff, t);
+
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(v, t + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+          osc.connect(filt);
+          filt.connect(g);
+          g.connect(ac.destination);
+
+          osc.start(t);
+          osc.stop(t + dur + 0.015);
+        }
+
+        return {
+          unlock: getCtx,
+          hover() {
+            if (!throttle("hover", 45)) return;
+            tick({ f1: 240, f2: 190, dur: 0.032, type: "triangle", gainMul: 0.55, cutoff: 900 });
+          },
+          select() {
+            if (!throttle("select", 70)) return;
+            tick({ f1: 310, f2: 460, dur: 0.065, type: "sine", gainMul: 0.9, cutoff: 1600 });
+          },
+          nav() {
+            if (!throttle("nav", 55)) return;
+            tick({ f1: 280, f2: 340, dur: 0.045, type: "triangle", gainMul: 0.65, cutoff: 1200 });
+          },
+          adjust() {
+            if (!throttle("adjust", 35)) return;
+            tick({ f1: 420, f2: 380, dur: 0.03, type: "sine", gainMul: 0.5, cutoff: 1400 });
+          },
+          back() {
+            if (!throttle("back", 80)) return;
+            tick({ f1: 260, f2: 165, dur: 0.075, type: "sine", gainMul: 0.85, cutoff: 950 });
+          },
+          confirm() {
+            if (!throttle("confirm", 100)) return;
+            tick({ f1: 360, f2: 540, dur: 0.09, type: "sine", gainMul: 0.95, cutoff: 1800 });
+          }
+        };
+      })();
+
+      /* =========================================================
+         3. STATE & DOM REFERENCES
+      ========================================================= */
+      const state = {
+        view: "menu",
+        menuIndex: 0,
+        activeTab: "display",
+        rowIndex: 0
+      };
+
+      const el = {
+        bgImage: document.getElementById("bgImage"),
+        gtaviLogoImg: document.getElementById("gtaviLogoImg"),
+        gtaviLogoFallback: document.getElementById("gtaviLogoFallback"),
+        screenMenu: document.getElementById("screen-menu"),
+        screenSettings: document.getElementById("screen-settings"),
+        menuBtns: Array.from(document.querySelectorAll("#mainMenuNav .menu-btn")),
+        menuDesc: document.getElementById("menuDesc"),
+        tabItems: Array.from(document.querySelectorAll("#settingsTabs .tab-item")),
+        settingsRows: document.getElementById("settingsRows"),
+        settingsStatus: document.getElementById("settingsStatus"),
+        infoHeading: document.getElementById("infoHeading"),
+        infoBody: document.getElementById("infoBody"),
+        vramFill: document.getElementById("vramFill"),
+        vramText: document.getElementById("vramText"),
+        btnApplySettings: document.getElementById("btnApplySettings"),
+        btnRestoreDefaults: document.getElementById("btnRestoreDefaults"),
+        btnBackSettings: document.getElementById("btnBackSettings"),
+        dialogAbout: document.getElementById("dialogAbout"),
+        btnCloseAbout: document.getElementById("btnCloseAbout"),
+        dialogExit: document.getElementById("dialogExit"),
+        btnCancelExit: document.getElementById("btnCancelExit"),
+        btnConfirmExit: document.getElementById("btnConfirmExit"),
+        exitScreen: document.getElementById("exitScreen"),
+        btnRelaunch: document.getElementById("btnRelaunch"),
+        introStage: document.getElementById("introStage"),
+        introVideo: document.getElementById("introVideo"),
+        curtain: document.getElementById("curtain"),
+        rickrollStage: document.getElementById("rickrollStage"),
+        rickrollVideo: document.getElementById("rickrollVideo"),
+        rickrollOverlay: document.getElementById("rickrollOverlay"),
+        btnReplay: document.getElementById("btnReplay"),
+        btnEnableAudio: document.getElementById("btnEnableAudio"),
+        noticeToast: document.getElementById("noticeToast")
+      };
+
+      let fadeTimer1 = null;
+      let fadeTimer2 = null;
+      let revealTimer = null;
+      let toastTimer = null;
+
+      el.gtaviLogoImg.addEventListener("error", () => {
+        el.gtaviLogoImg.classList.add("hidden");
+        el.gtaviLogoFallback.classList.remove("hidden");
+      });
+
+      /* =========================================================
+         4. NAVIGATION & HELPERS
+      ========================================================= */
+      function applyBrightness(cfg) {
+        const val = Math.max(50, Math.min(130, Number(cfg.brightness) || 100)) / 100;
+        document.documentElement.style.setProperty("--ui-brightness", val.toFixed(2));
+      }
+
+      function showNotice(text) {
+        el.noticeToast.textContent = text;
+        el.noticeToast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.noticeToast.classList.remove("show"), 1800);
+      }
+
+      function enterFullscreenAndLandscape() {
+        const root = document.documentElement;
+        const req = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+        if (typeof req === "function" && !document.fullscreenElement) {
+          Promise.resolve(req.call(root))
+            .then(() => {
+              if (screen.orientation && typeof screen.orientation.lock === "function") {
+                screen.orientation.lock("landscape").catch(() => {});
+              }
+            })
+            .catch(() => {});
+        } else if (screen.orientation && typeof screen.orientation.lock === "function") {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      }
+
+      function setView(view) {
+        state.view = view;
+        el.screenMenu.classList.toggle("active", view === "menu");
+        el.screenSettings.classList.toggle("active", view === "settings");
+        el.dialogAbout.classList.toggle("active", view === "about");
+        el.dialogExit.classList.toggle("active", view === "exit");
+        el.exitScreen.classList.toggle("active", view === "exited");
+      }
+
+      function setMenuSelection(idx, playSound = true) {
+        const len = el.menuBtns.length;
+        state.menuIndex = (idx + len) % len;
+        el.menuBtns.forEach((b, i) => b.classList.toggle("selected", i === state.menuIndex));
+        const activeBtn = el.menuBtns[state.menuIndex];
+        if (activeBtn && el.menuDesc) {
+          el.menuDesc.textContent = MENU_DESCRIPTIONS[activeBtn.dataset.action] || "";
+        }
+        if (playSound) UIAudio.hover();
+      }
+
+      function runMenuAction(action) {
+        UIAudio.select();
+        if (action === "play") startIntro();
+        else if (action === "settings") openSettings();
+        else if (action === "about") setView("about");
+        else if (action === "exit") setView("exit");
+      }
+
+      /* =========================================================
+         5. SETTINGS INTERFACE
+      ========================================================= */
+      function openSettings() {
+        draftSettings = { ...savedSettings };
+        state.activeTab = "display";
+        state.rowIndex = 0;
+        updateTabUI();
+        renderSettingsRows();
+        updateVRAM();
+        updateDirtyLabel();
+        setView("settings");
+      }
+
+      function closeSettings() {
+        draftSettings = { ...savedSettings };
+        applyBrightness(savedSettings);
+        UIAudio.back();
+        setView("menu");
+      }
+
+      function updateTabUI() {
+        el.tabItems.forEach((t) => t.classList.toggle("active", t.dataset.tab === state.activeTab));
+      }
+
+      function switchTab(tab) {
+        if (state.activeTab === tab) return;
+        state.activeTab = tab;
+        state.rowIndex = 0;
+        UIAudio.nav();
+        updateTabUI();
+        renderSettingsRows();
+      }
+
+      function updateDirtyLabel() {
+        const dirty = JSON.stringify(draftSettings) !== JSON.stringify(savedSettings);
+        el.settingsStatus.textContent = dirty ? "Unsaved Changes" : "Saved";
+        el.settingsStatus.classList.toggle("unsaved", dirty);
+      }
+
+      function updateVRAM() {
+        let mb = 3100;
+        const res = { "3840 x 2160": 2450, "2560 x 1440": 1520, "1920 x 1080": 920, "1600 x 900": 680, "1280 x 720": 480 };
+        const tier = { "Ray Traced": 1450, "Ultra": 1120, "Very High": 820, "High": 560, "Medium": 380, "Normal": 340, "Low": 180, "Off": 0 };
+        mb += res[draftSettings.resolution] || 950;
+        mb += tier[draftSettings.textureQuality] || 800;
+        mb += (tier[draftSettings.shadowQuality] || 500) * 0.65;
+        mb += (tier[draftSettings.reflectionQuality] || 600) * 0.6;
+        mb += tier[draftSettings.lightingQuality] || 750;
+        if (draftSettings.advancedGraphics === "Ray-Traced GI ON") mb += 880;
+
+        const maxMb = 12288;
+        const used = Math.min(maxMb - 320, Math.round(mb));
+        const pct = Math.min(96, Math.round((used / maxMb) * 100));
+
+        el.vramText.textContent = `${used.toLocaleString()} / ${maxMb.toLocaleString()} MB`;
+        el.vramFill.style.width = `${pct}%`;
+        el.vramFill.style.backgroundColor =
+          pct > 84 ? "var(--vram-high)" : pct > 68 ? "var(--vram-warn)" : "var(--vram-ok)";
+      }
+
+      function updateInfoPane(item) {
+        if (!item) return;
+        el.infoHeading.textContent = item.label;
+        el.infoBody.textContent = item.desc || "";
+      }
+
+      function renderSettingsRows() {
+        const items = SCHEMA[state.activeTab] || [];
+        el.settingsRows.innerHTML = "";
+
+        items.forEach((item, idx) => {
+          const row = document.createElement("div");
+          row.className = "s-row" + (idx === state.rowIndex ? " focused" : "");
+
+          const label = document.createElement("div");
+          label.className = "s-label";
+          label.textContent = item.label;
+
+          const ctrl = document.createElement("div");
+          ctrl.className = "s-ctrl";
+
+          if (item.type === "select") {
+            const select = document.createElement("select");
+            select.className = "s-select";
+            item.options.forEach((opt) => {
+              const o = document.createElement("option");
+              o.value = opt;
+              o.textContent = opt;
+              if (draftSettings[item.key] === opt) o.selected = true;
+              select.appendChild(o);
+            });
+            select.addEventListener("change", (e) => {
+              draftSettings[item.key] = e.target.value;
+              UIAudio.adjust();
+              updateVRAM();
+              updateDirtyLabel();
+            });
+            ctrl.appendChild(select);
+          } else if (item.type === "toggle") {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "s-toggle";
+            const on = Boolean(draftSettings[item.key]);
+            btn.innerHTML = `<span class="${!on ? "on" : ""}">OFF</span><span class="${on ? "on" : ""}">ON</span>`;
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              draftSettings[item.key] = !draftSettings[item.key];
+              UIAudio.adjust();
+              updateDirtyLabel();
+              renderSettingsRows();
+            });
+            ctrl.appendChild(btn);
+          } else if (item.type === "slider") {
+            const wrap = document.createElement("div");
+            wrap.className = "s-slider-wrap";
+
+            const input = document.createElement("input");
+            input.type = "range";
+            input.className = "s-slider";
+            input.min = String(item.min);
+            input.max = String(item.max);
+            input.value = String(draftSettings[item.key]);
+
+            const val = document.createElement("span");
+            val.className = "s-val";
+            val.textContent = `${draftSettings[item.key]}${item.unit || ""}`;
+
+            input.addEventListener("input", (e) => {
+              const num = Number(e.target.value);
+              draftSettings[item.key] = num;
+              val.textContent = `${num}${item.unit || ""}`;
+              if (item.key === "brightness") applyBrightness(draftSettings);
+              UIAudio.adjust();
+              updateDirtyLabel();
+            });
+
+            wrap.appendChild(input);
+            wrap.appendChild(val);
+            ctrl.appendChild(wrap);
+          } else if (item.type === "keybind") {
+            const k = document.createElement("span");
+            k.className = "s-keybind";
+            k.textContent = item.keyText;
+            ctrl.appendChild(k);
+          }
+
+          row.addEventListener("mouseenter", () => {
+            if (state.rowIndex !== idx) {
+              state.rowIndex = idx;
+              syncFocusedRow();
+              UIAudio.hover();
+            }
+            updateInfoPane(item);
+          });
+
+          row.addEventListener("click", () => {
+            state.rowIndex = idx;
+            syncFocusedRow();
+            updateInfoPane(item);
+          });
+
+          row.appendChild(label);
+          row.appendChild(ctrl);
+          el.settingsRows.appendChild(row);
+        });
+
+        updateInfoPane(items[state.rowIndex] || items[0]);
+      }
+
+      function syncFocusedRow() {
+        const rows = el.settingsRows.querySelectorAll(".s-row");
+        rows.forEach((r, i) => {
+          const active = i === state.rowIndex;
+          r.classList.toggle("focused", active);
+          if (active) r.scrollIntoView({ block: "nearest" });
+        });
+        updateInfoPane((SCHEMA[state.activeTab] || [])[state.rowIndex]);
+      }
+
+      function stepFocusedSetting(dir) {
+        const items = SCHEMA[state.activeTab] || [];
+        const item = items[state.rowIndex];
+        if (!item || item.type === "keybind") return;
+
+        if (item.type === "select") {
+          const idx = item.options.indexOf(draftSettings[item.key]);
+          draftSettings[item.key] = item.options[(idx + dir + item.options.length) % item.options.length];
+          updateVRAM();
+        } else if (item.type === "toggle") {
+          draftSettings[item.key] = !draftSettings[item.key];
+        } else if (item.type === "slider") {
+          draftSettings[item.key] = Math.max(item.min, Math.min(item.max, Number(draftSettings[item.key]) + dir * 5));
+          if (item.key === "brightness") applyBrightness(draftSettings);
+        }
+
+        UIAudio.adjust();
+        updateDirtyLabel();
+        renderSettingsRows();
+      }
+
+      function applySettings() {
+        savedSettings = { ...draftSettings };
+        persistSettings(savedSettings);
+        applyBrightness(savedSettings);
+        updateDirtyLabel();
+        UIAudio.confirm();
+        showNotice("Settings Applied");
+      }
+
+      function restoreDefaults() {
+        draftSettings = { ...DEFAULTS };
+        savedSettings = { ...DEFAULTS };
+        persistSettings(savedSettings);
+        applyBrightness(savedSettings);
+        updateVRAM();
+        updateDirtyLabel();
+        renderSettingsRows();
+        UIAudio.confirm();
+        showNotice("Defaults Restored");
+      }
+
+      /* =========================================================
+         6. INTRO -> FADE -> RICKROLL
+      ========================================================= */
+      function resetVideos() {
+        clearTimeout(fadeTimer1);
+        clearTimeout(fadeTimer2);
+        clearTimeout(revealTimer);
+
+        el.introVideo.pause();
+        el.introVideo.currentTime = 0;
+        el.rickrollVideo.pause();
+        el.rickrollVideo.currentTime = 0;
+
+        el.introStage.classList.remove("active");
+        el.rickrollStage.classList.remove("active");
+        el.rickrollOverlay.classList.remove("visible");
+        el.btnEnableAudio.classList.remove("visible");
+        el.curtain.classList.remove("dark");
+      }
+
+      function primeRickrollPlayback() {
+        try {
+          el.rickrollVideo.muted = true;
+          const p = el.rickrollVideo.play();
+          if (p && typeof p.then === "function") {
+            p.then(() => {
+              el.rickrollVideo.pause();
+              el.rickrollVideo.currentTime = 0;
+              el.rickrollVideo.muted = false;
+            }).catch(() => {
+              el.rickrollVideo.muted = false;
+            });
+          }
+        } catch {
+          el.rickrollVideo.muted = false;
+        }
+      }
+
+      function syncVideoVolume() {
+        const v = Math.max(0, Math.min(1, (savedSettings.masterVolume ?? 85) / 100));
+        el.introVideo.volume = v;
+        el.rickrollVideo.volume = v;
+      }
+
+      function startIntro() {
+        if (state.view === "intro" || state.view === "transition" || state.view === "rickroll") return;
+
+        UIAudio.unlock();
+        enterFullscreenAndLandscape();
+        resetVideos();
+        syncVideoVolume();
+        primeRickrollPlayback();
+
+        state.view = "intro";
+        el.screenMenu.classList.remove("active");
+        el.introStage.classList.add("active");
+
+        el.introVideo.muted = false;
+        el.introVideo.currentTime = 0;
+        const p = el.introVideo.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            el.introVideo.muted = true;
+            el.introVideo.play().catch(() => {});
+          });
+        }
+      }
+
+      function fadeToRickroll() {
+        if (state.view !== "intro") return;
+        state.view = "transition";
+
+        el.curtain.classList.add("dark");
+
+        fadeTimer1 = setTimeout(() => {
+          el.introVideo.pause();
+          el.introVideo.currentTime = 0;
+          el.introStage.classList.remove("active");
+          startRickroll();
+        }, 1450);
+      }
+
+      function startRickroll() {
+        state.view = "rickroll";
+        syncVideoVolume();
+        el.rickrollVideo.currentTime = 0;
+        el.rickrollVideo.muted = false;
+        el.rickrollStage.classList.add("active");
+
+        const p = el.rickrollVideo.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            el.btnEnableAudio.classList.remove("visible");
+          }).catch(() => {
+            el.rickrollVideo.muted = true;
+            el.rickrollVideo.play().catch(() => {});
+            el.btnEnableAudio.classList.add("visible");
+          });
+        }
+
+        fadeTimer2 = setTimeout(() => {
+          el.curtain.classList.remove("dark");
+        }, 120);
+
+        revealTimer = setTimeout(() => {
+          if (state.view === "rickroll") el.rickrollOverlay.classList.add("visible");
+        }, 1350);
+      }
+
+      function replayToMenu() {
+        UIAudio.select();
+        el.curtain.classList.add("dark");
+        setTimeout(() => {
+          resetVideos();
+          setView("menu");
+          setMenuSelection(0, false);
+        }, 420);
+      }
+
+      /* =========================================================
+         7. EVENTS
+      ========================================================= */
+      window.addEventListener("mousemove", (e) => {
+        if (state.view !== "menu" || window.innerHeight > window.innerWidth) return;
+        const x = (e.clientX / window.innerWidth - 0.5) * -14;
+        const y = (e.clientY / window.innerHeight - 0.5) * -8;
+        el.bgImage.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      });
+
+      el.menuBtns.forEach((btn, idx) => {
+        btn.addEventListener("mouseenter", () => {
+          if (state.view === "menu" && state.menuIndex !== idx) {
+            setMenuSelection(idx, true);
+          }
+        });
+        btn.addEventListener("click", () => {
+          if (state.view !== "menu") return;
+          setMenuSelection(idx, false);
+          runMenuAction(btn.dataset.action);
+        });
+      });
+
+      el.tabItems.forEach((t) => {
+        t.addEventListener("click", () => switchTab(t.dataset.tab));
+      });
+
+      el.btnApplySettings.addEventListener("click", applySettings);
+      el.btnRestoreDefaults.addEventListener("click", restoreDefaults);
+      el.btnBackSettings.addEventListener("click", closeSettings);
+
+      el.btnCloseAbout.addEventListener("click", () => {
+        UIAudio.back();
+        setView("menu");
+      });
+
+      el.btnCancelExit.addEventListener("click", () => {
+        UIAudio.back();
+        setView("menu");
+      });
+
+      el.btnConfirmExit.addEventListener("click", () => {
+        UIAudio.select();
+        setView("exited");
+      });
+
+      el.btnRelaunch.addEventListener("click", () => {
+        UIAudio.confirm();
+        setView("menu");
+        setMenuSelection(0, false);
+      });
+
+      el.introVideo.addEventListener("ended", fadeToRickroll);
+
+      el.btnReplay.addEventListener("click", replayToMenu);
+
+      el.btnEnableAudio.addEventListener("click", () => {
+        el.rickrollVideo.muted = false;
+        el.rickrollVideo.play().catch(() => {});
+        el.btnEnableAudio.classList.remove("visible");
+      });
+
+      el.introStage.addEventListener("contextmenu", (e) => e.preventDefault());
+      el.rickrollStage.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      window.addEventListener("keydown", (e) => {
+        if (state.view === "intro" || state.view === "transition" || state.view === "rickroll") {
+          if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"].includes(e.code)) {
+            e.preventDefault();
+          }
+          return;
+        }
+
+        if (state.view === "menu") {
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setMenuSelection(state.menuIndex - 1, true);
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setMenuSelection(state.menuIndex + 1, true);
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            const btn = el.menuBtns[state.menuIndex];
+            if (btn) runMenuAction(btn.dataset.action);
+          }
+          return;
+        }
+
+        if (state.view === "settings") {
+          const items = SCHEMA[state.activeTab] || [];
+          const tabs = ["display", "graphics", "audio", "controls"];
+
+          if (e.key === "Escape") {
+            e.preventDefault();
+            closeSettings();
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            state.rowIndex = (state.rowIndex - 1 + items.length) % items.length;
+            UIAudio.hover();
+            syncFocusedRow();
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            state.rowIndex = (state.rowIndex + 1) % items.length;
+            UIAudio.hover();
+            syncFocusedRow();
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            stepFocusedSetting(-1);
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            stepFocusedSetting(1);
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            stepFocusedSetting(1);
+          } else if (e.key === "Tab") {
+            e.preventDefault();
+            const cur = tabs.indexOf(state.activeTab);
+            switchTab(tabs[(cur + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length]);
+          }
+          return;
+        }
+
+        if (state.view === "about" || state.view === "exit") {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            UIAudio.back();
+            setView("menu");
+          }
+        }
+      });
+
+      /* =========================================================
+         8. INIT
+      ========================================================= */
+      applyBrightness(savedSettings);
+      setMenuSelection(0, false);
+    })();
+  </script>
+</body>
+</html>
